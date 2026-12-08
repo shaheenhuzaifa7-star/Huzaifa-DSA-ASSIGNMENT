@@ -1,42 +1,41 @@
-package v1;
+package v3;
+
+import v1.Loan;
 
 public class Demo {
     public static void main(String[] args) {
-        System.out.println("=== V1: BookLoanList demo ===");
-        BookLoanList list = new BookLoanList(2);
-        System.out.println("Empty at start? " + list.isEmpty() + ", capacity=" + list.capacity());
+        LoanTrackService svc = new LoanTrackService();
+        svc.issueLoan(new Loan(1, "M1", "ISBN-A", 5));
+        svc.issueLoan(new Loan(2, "M2", "ISBN-B", 8));
+        svc.issueLoan(new Loan(3, "M3", "ISBN-C", 20));
+        svc.issueLoan(new Loan(4, "M1", "ISBN-D", 12));
+        System.out.println("Issued 4 loans, size=" + svc.size());
 
-        // issueLoan + resize evidence
-        int[] caps = new int[1];
+        System.out.println("\n--- (a) UNDO ---");
+        System.out.println("Undo with nothing returned (expect null): " + svc.undoLastReturn());
+        svc.returnLoan(1);
+        svc.returnLoan(2);
+        System.out.println("Returned loans 1 then 2, size=" + svc.size());
+        System.out.println("Undo #1 (expect loan 2): " + svc.undoLastReturn() + " | size=" + svc.size());
+        System.out.println("Undo #2 (expect loan 1): " + svc.undoLastReturn() + " | size=" + svc.size());
+        System.out.println("Undo #3 (expect null): " + svc.undoLastReturn());
+        System.out.println("M1 loans restored count (expect 2): " + svc.findByMember("M1").length);
+
+        System.out.println("\n--- (b) RESERVATIONS (FIFO) ---");
+        svc.reserve("ISBN-A", "Alice");
+        svc.reserve("ISBN-A", "Bob");
+        svc.reserve("ISBN-A", "Carol");
+        svc.reserve("ISBN-A", "Dave");
+        System.out.println("Waiting for ISBN-A: " + svc.waitingCount("ISBN-A"));
         for (int i = 1; i <= 5; i++) {
-            int before = list.capacity();
-            String member = (i % 2 == 0) ? "M2" : "M1";
-            list.issueLoan(new Loan(i, member, "ISBN-" + i, 10 + i));
-            System.out.println("Issued loan " + i + " to " + member + " | size=" + list.size()
-                    + " capacity " + before + " -> " + list.capacity()
-                    + (list.capacity() != before ? "   <-- RESIZED" : ""));
+            System.out.println("Book available -> serve #" + i + ": " + svc.serveNextReservation("ISBN-A"));
         }
+        System.out.println("(expected order: Alice, Bob, Carol, Dave, null)");
 
-        // findByMember evidence
-        printLoans("Loans for M1 (expect 1,3,5)", list.findByMember("M1"));
-        printLoans("Loans for M2 (expect 2,4)", list.findByMember("M2"));
-        printLoans("Loans for M9 (expect none)", list.findByMember("M9"));
-
-        // returnLoan evidence
-        System.out.println("Return loan 3 (middle): " + list.returnLoan(3) + " | size=" + list.size());
-        printLoans("M1 after return (expect 1,5)", list.findByMember("M1"));
-        System.out.println("Return loan 1 (first): " + list.returnLoan(1) + " | size=" + list.size());
-        System.out.println("Return loan 99 (missing): " + list.returnLoan(99) + " | size=" + list.size());
-        printLoans("M1 now (expect 5)", list.findByMember("M1"));
-        printLoans("M2 now (expect 2,4)", list.findByMember("M2"));
-
-        System.out.println("Empty now? " + list.isEmpty());
-    }
-
-    private static void printLoans(String label, Loan[] loans) {
-        System.out.print(label + ": ");
-        if (loans.length == 0) System.out.print("none");
-        for (Loan l : loans) System.out.print(l + " ");
-        System.out.println();
+        System.out.println("\n--- (c) RECURSION ---");
+        System.out.println("Loan due dates: 5, 8, 20, 12");
+        System.out.println("Overdue on day 10 (expect 2): " + svc.countOverdue(10));
+        System.out.println("Overdue on day 4 (expect 0): " + svc.countOverdue(4));
+        System.out.println("Overdue on day 30 (expect 4): " + svc.countOverdue(30));
     }
 }
